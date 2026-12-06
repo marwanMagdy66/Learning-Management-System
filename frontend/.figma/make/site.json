@@ -1,0 +1,10 @@
+{
+  "description": "A learning platform where students and professionals discover, purchase, and track practical courses to build skills at their own pace.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

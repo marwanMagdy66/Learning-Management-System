@@ -1,0 +1,3 @@
+ALTER TABLE "Course"
+ADD COLUMN "prerequisites" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "targetAudience" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
