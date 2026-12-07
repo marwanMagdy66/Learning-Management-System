@@ -34,12 +34,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const clearError = useCallback(() => setError(null), []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    setToken(null);
-    setUser(null);
-    setError(null);
-  }, []);
+const logout = useCallback(() => {
+  localStorage.removeItem(TOKEN_KEY);
+  setToken(null);
+  setUser(null);
+  setError(null);
+  setIsLoading(false);
+}, []);
 
   const fetchProfile = useCallback(async (activeToken: string) => {
     try {
