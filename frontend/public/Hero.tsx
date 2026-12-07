@@ -1,6 +1,5 @@
 import { ArrowRight, BookOpen, CheckCircle2, Play, Star, Users } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import heroImage from "@/assets/hero-learning.png";
 
 export function Hero() {
   const reduce = useReducedMotion();
@@ -72,7 +71,7 @@ export function Hero() {
           <div className="absolute -inset-5 rotate-2 rounded-[2.5rem] bg-gradient-to-br from-violet-300/60 to-blue-200/50" />
           <div className="relative overflow-hidden rounded-[2rem] border-[7px] border-white bg-white shadow-[0_30px_90px_rgba(25,24,74,.2)]">
             <img
-              src={heroImage}
+              src="/images/hero-learning.png"
               alt="A software professional learning at her desk"
               className="aspect-[4/4.35] w-full object-cover object-center"
             />
