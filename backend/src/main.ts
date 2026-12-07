@@ -1,4 +1,3 @@
-
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { ValidationPipe } from '@nestjs/common';
@@ -22,7 +21,10 @@ async function bootstrap() {
     );
 
     app.enableCors({
-      origin: 'http://localhost:8443',
+      origin: [
+        'http://localhost:8443',
+        'https://lms-frontend-iota-taupe.vercel.app/',
+      ],
       methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
       credentials: true,
     });
