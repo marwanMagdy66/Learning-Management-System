@@ -23,7 +23,7 @@ async function bootstrap() {
     app.enableCors({
       origin: [
         'http://localhost:8443',
-        'https://lms-frontend-iota-taupe.vercel.app',
+        'https://lms-frontend-flame-nu.vercel.app',
       ],
       methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
       credentials: true,
