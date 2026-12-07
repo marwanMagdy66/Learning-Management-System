@@ -44,20 +44,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchProfile = useCallback(async (activeToken: string) => {
     try {
       const profile = await authService.getMe();
+      // Ignore response if the session has changed
+    if (localStorage.getItem(TOKEN_KEY) !== activeToken) return;
+
       setUser({
         id: profile.userId,
         email: profile.email,
         role: profile.role,
       });
     } catch (err) {
+       // Don't let an old request affect the current session
+    if (localStorage.getItem(TOKEN_KEY) !== activeToken) return;
+
       console.error("Failed to load user profile with existing token:", err);
       // If token is expired or invalid (401), clean up
       localStorage.removeItem(TOKEN_KEY);
       setToken(null);
       setUser(null);
     } finally {
+    // Only update loading state for the active session
+    if (localStorage.getItem(TOKEN_KEY) === activeToken) {
       setIsLoading(false);
     }
+  }
   }, []);
 
   useEffect(() => {
