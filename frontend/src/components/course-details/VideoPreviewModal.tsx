@@ -142,7 +142,7 @@ export function VideoPreviewModal({
 
                 {/* Video Watermark */}
                 <div className="absolute left-4 top-4 rounded-lg bg-black/60 px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-white/70 backdrop-blur">
-                  ASCEND LEARNING HD
+                  LMS LEARNING HD
                 </div>
               </div>
 

@@ -255,7 +255,7 @@ export function ValueSection() {
             <br />A system for progress.
           </h2>
           <p className="mt-6 max-w-md text-sm leading-7 text-white/55">
-            Every part of Ascend is designed to help you turn curiosity into capability—without
+            Every part of LMS is designed to help you turn curiosity into capability—without
             losing momentum along the way.
           </p>
           <a

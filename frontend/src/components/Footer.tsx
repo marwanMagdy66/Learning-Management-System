@@ -97,8 +97,8 @@ export function Footer() {
           </form>
         </div>
         <div className="flex flex-col gap-3 pt-8 text-xs text-white/40 sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Ascend Learning, Inc. All rights reserved.</p>
-          <p>Made for learners everywhere · hello@ascend.education</p>
+          <p>© 2026 Marwan Learning, Inc. All rights reserved.</p>
+          <p>Made for learners everywhere · hello@LMS.education</p>
         </div>
       </div>
     </footer>
