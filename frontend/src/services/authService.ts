@@ -1,3 +1,4 @@
+
 import { apiClient } from "./apiClient";
 import type { BackendUser, UserRole } from "@/types";
 
@@ -13,7 +14,7 @@ export interface LoginPayload {
 }
 
 export interface LoginResponse {
-  accessToken: string;
+  message: string;
 }
 
 export interface RegisterResponse {
@@ -31,13 +32,8 @@ export interface AuthProfileResponse {
 }
 
 /**
- * Service to interact with the NestJS /auth and /users endpoints.
- * Backend endpoints:
- * - POST /auth/register -> returns created User ({ id, name, email, role, createdAt })
- * - POST /auth/login -> returns { accessToken }
- * - GET /auth/me (JWT Guarded) -> returns { userId, email, role }
- * - GET /users/:id (JWT Guarded, Admin only)
- * - PATCH /users/update-my-account (JWT Guarded) -> updates current user's profile
+ * Authentication service.
+ * Access token is stored in an HttpOnly cookie by the backend.
  */
 export const authService = {
   async register(payload: RegisterPayload): Promise<RegisterResponse> {
@@ -48,11 +44,20 @@ export const authService = {
     return apiClient.post<LoginResponse>("/auth/login", payload);
   },
 
+  async logout(): Promise<{ message: string }> {
+    return apiClient.post<{ message: string }>("/auth/logout");
+  },
+
   async getMe(): Promise<AuthProfileResponse> {
     return apiClient.get<AuthProfileResponse>("/auth/me");
   },
 
-  async updateMyAccount(data: { name?: string; email?: string; phone?: string }): Promise<BackendUser> {
-    return apiClient.patch<BackendUser>("/users/update-my-account", data);
+  async updateMyAccount(
+    data: { name?: string; email?: string; phone?: string },
+  ): Promise<BackendUser> {
+    return apiClient.patch<BackendUser>(
+      "/users/update-my-account",
+      data,
+    );
   },
 };

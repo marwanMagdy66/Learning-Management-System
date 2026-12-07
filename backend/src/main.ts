@@ -1,6 +1,8 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { ValidationPipe } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
+
 
 async function bootstrap() {
   console.log('[BOOT] Starting NestJS bootstrap');
@@ -9,6 +11,7 @@ async function bootstrap() {
     console.log('[BOOT] Creating Nest application');
 
     const app = await NestFactory.create(AppModule);
+    app.use(cookieParser());
 
     console.log('[BOOT] Nest application created');
 

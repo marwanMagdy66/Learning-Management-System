@@ -1,5 +1,19 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { authService, type RegisterPayload, type LoginPayload, type AuthProfileResponse } from "@/services/authService";
+
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from "react";
+
+import {
+  authService,
+  type RegisterPayload,
+  type LoginPayload,
+} from "@/services/authService";
+
 import type { UserRole } from "@/types";
 
 export interface AuthUser {
@@ -11,42 +25,45 @@ export interface AuthUser {
 
 export interface AuthContextType {
   user: AuthUser | null;
+
+  // Kept temporarily for compatibility. HttpOnly cookies are not readable by JS.
   token: string | null;
+
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
+
   clearError: () => void;
   refreshProfile: () => Promise<void>;
 }
 
-const TOKEN_KEY = "access_token";
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+export function AuthProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const clearError = useCallback(() => setError(null), []);
+  // Prevent old requests from overwriting a newer login/logout session.
+  const sessionVersion = useRef(0);
 
-const logout = useCallback(() => {
-  localStorage.removeItem(TOKEN_KEY);
-  setToken(null);
-  setUser(null);
-  setError(null);
-  setIsLoading(false);
-}, []);
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
 
-  const fetchProfile = useCallback(async (activeToken: string) => {
+  const loadProfile = useCallback(async (version: number) => {
     try {
       const profile = await authService.getMe();
-      // Ignore response if the session has changed
-    if (localStorage.getItem(TOKEN_KEY) !== activeToken) return;
+
+      if (sessionVersion.current !== version) return;
 
       setUser({
         id: profile.userId,
@@ -54,63 +71,76 @@ const logout = useCallback(() => {
         role: profile.role,
       });
     } catch (err) {
-       // Don't let an old request affect the current session
-    if (localStorage.getItem(TOKEN_KEY) !== activeToken) return;
+      if (sessionVersion.current !== version) return;
 
-      console.error("Failed to load user profile with existing token:", err);
-      // If token is expired or invalid (401), clean up
-      localStorage.removeItem(TOKEN_KEY);
-      setToken(null);
+      console.error("Failed to load authenticated user:", err);
       setUser(null);
     } finally {
-    // Only update loading state for the active session
-    if (localStorage.getItem(TOKEN_KEY) === activeToken) {
-      setIsLoading(false);
+      if (sessionVersion.current === version) {
+        setIsLoading(false);
+      }
     }
-  }
   }, []);
 
+  // Check existing session when the application starts.
   useEffect(() => {
-    if (token) {
-      fetchProfile(token);
-    } else {
-      setIsLoading(false);
-    }
-  }, [token, fetchProfile]);
+    const version = ++sessionVersion.current;
+
+    void loadProfile(version);
+
+    return () => {
+      sessionVersion.current++;
+    };
+  }, [loadProfile]);
 
   const login = useCallback(
     async (payload: LoginPayload) => {
+      const version = ++sessionVersion.current;
+
       setIsLoading(true);
       setError(null);
-      try {
-        const response = await authService.login(payload);
-        const receivedToken = response.accessToken;
-        localStorage.setItem(TOKEN_KEY, receivedToken);
-        setToken(receivedToken);
+      setUser(null);
 
-        // Immediately fetch user profile via /auth/me
+      try {
+        // Backend sets the HttpOnly cookie.
+        await authService.login(payload);
+
+        // Load the logged-in user's profile using the cookie.
         const profile = await authService.getMe();
+
+        if (sessionVersion.current !== version) return;
+
         setUser({
           id: profile.userId,
           email: profile.email,
           role: profile.role,
         });
       } catch (err: unknown) {
-        let msg = "Invalid credentials. Please try again.";
+        if (sessionVersion.current !== version) return;
+
+        let message = "Invalid credentials. Please try again.";
+
         if (err && typeof err === "object" && "data" in err) {
-          const apiErr = err as { data?: { message?: string | string[] } };
-          if (Array.isArray(apiErr.data?.message)) {
-            msg = apiErr.data.message.join(", ");
-          } else if (typeof apiErr.data?.message === "string") {
-            msg = apiErr.data.message;
+          const apiError = err as {
+            data?: { message?: string | string[] };
+          };
+
+          if (Array.isArray(apiError.data?.message)) {
+            message = apiError.data.message.join(", ");
+          } else if (typeof apiError.data?.message === "string") {
+            message = apiError.data.message;
           }
         } else if (err instanceof Error) {
-          msg = err.message;
+          message = err.message;
         }
-        setError(msg);
-        throw new Error(msg);
+
+        setUser(null);
+        setError(message);
+        throw new Error(message);
       } finally {
-        setIsLoading(false);
+        if (sessionVersion.current === version) {
+          setIsLoading(false);
+        }
       }
     },
     [],
@@ -120,24 +150,19 @@ const logout = useCallback(() => {
     async (payload: RegisterPayload) => {
       setIsLoading(true);
       setError(null);
+
       try {
         await authService.register(payload);
-        // After successful registration, automatically log in the user
-        await login({ email: payload.email, password: payload.password });
-      } catch (err: unknown) {
-        let msg = "Registration failed. Please check your inputs.";
-        if (err && typeof err === "object" && "data" in err) {
-          const apiErr = err as { data?: { message?: string | string[] } };
-          if (Array.isArray(apiErr.data?.message)) {
-            msg = apiErr.data.message.join(", ");
-          } else if (typeof apiErr.data?.message === "string") {
-            msg = apiErr.data.message;
-          }
-        } else if (err instanceof Error) {
-          msg = err.message;
+
+        await login({
+          email: payload.email,
+          password: payload.password,
+        });
+      } catch (err) {
+        if (err instanceof Error) {
+          setError(err.message);
         }
-        setError(msg);
-        throw new Error(msg);
+        throw err;
       } finally {
         setIsLoading(false);
       }
@@ -145,17 +170,39 @@ const logout = useCallback(() => {
     [login],
   );
 
+  const logout = useCallback(async () => {
+    // Invalidate all pending profile requests immediately.
+    sessionVersion.current++;
+
+    setUser(null);
+    setError(null);
+    setIsLoading(false);
+
+    try {
+      await authService.logout();
+    } catch (err) {
+      console.error("Logout request failed:", err);
+    }
+  }, []);
+
   const refreshProfile = useCallback(async () => {
-    if (!token) return;
-    await fetchProfile(token);
-  }, [token, fetchProfile]);
+    const version = ++sessionVersion.current;
+
+    setIsLoading(true);
+
+    await loadProfile(version);
+  }, [loadProfile]);
 
   const value: AuthContextType = {
     user,
-    token,
-    isAuthenticated: Boolean(token && user),
+
+    // No access token is exposed to frontend JavaScript.
+    token: null,
+
+    isAuthenticated: Boolean(user),
     isLoading,
     error,
+
     login,
     register,
     logout,
@@ -163,13 +210,19 @@ const logout = useCallback(() => {
     refreshProfile,
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
+
   if (!context) {
     throw new Error("useAuth must be used within an AuthProvider");
   }
+
   return context;
 }
