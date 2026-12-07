@@ -66,50 +66,47 @@ export class EnrollmentsService {
     return enrollment;
   }
 
-  
-async findCourseContent(studentId: string, courseId: string) {
-  const enrollment = await this.prisma.enrollment.findUnique({
-    where: {
-      studentId_courseId: {
-        studentId,
-        courseId,
+  async findCourseContent(studentId: string, courseId: string) {
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: {
+        studentId_courseId: {
+          studentId,
+          courseId,
+        },
       },
-    },
-    select: {
-      course: {
-        select: {
-          id: true,
-          title: true,
-          description: true,
-          sections: {
-            orderBy: { position: 'asc' },
-            select: {
-              id: true,
-              title: true,
-              position: true,
-              lessons: {
-                orderBy: { position: 'asc' },
-                select: {
-                  id: true,
-                  title: true,
-                  position: true,
-                  createdAt: true,
+      select: {
+        course: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            sections: {
+              orderBy: { position: 'asc' },
+              select: {
+                id: true,
+                title: true,
+                position: true,
+                lessons: {
+                  orderBy: { position: 'asc' },
+                  select: {
+                    id: true,
+                    title: true,
+                    position: true,
+                    videoUrl: true, // Add this
+                    createdAt: true,
+                  },
                 },
               },
             },
           },
         },
       },
-    },
-  });
+    });
 
-  if (!enrollment) {
-    throw new NotFoundException(
-      'Enrollment not found for this course',
-    );
+    if (!enrollment) {
+      throw new NotFoundException('Enrollment not found for this course');
+    }
+
+    return enrollment.course;
   }
-
-  return enrollment.course;
-}
-
 }

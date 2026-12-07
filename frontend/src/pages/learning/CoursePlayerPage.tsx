@@ -160,8 +160,8 @@ export function CoursePlayerPage() {
           <div className="mx-auto max-w-5xl space-y-6">
             {/* Video Player */}
             <VideoPlayer
-              videoUrl={null} // Video URLs delivered from protected backend
-              lessonTitle={currentLesson?.title || "Lesson"}
+        videoUrl={currentLesson?.videoUrl ?? null}       
+       lessonTitle={currentLesson?.title || "Lesson"}
               onEnded={markCurrentLessonComplete}
             />
 

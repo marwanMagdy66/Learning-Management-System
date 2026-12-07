@@ -130,6 +130,7 @@ export interface BackendCourseContent {
       id: string;
       title: string;
       position: number;
+      videoUrl: string | null;
       createdAt: string;
     }[];
   }[];

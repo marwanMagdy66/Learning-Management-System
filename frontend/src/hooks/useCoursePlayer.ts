@@ -10,12 +10,16 @@ export interface FlatLessonItem {
   sectionTitle: string;
   sectionPosition: number;
   isCompleted: boolean;
+  videoUrl: string | null;
 }
 
 export function useCoursePlayer(courseId: string) {
-  const [courseContent, setCourseContent] = useState<BackendCourseContent | null>(null);
+  const [courseContent, setCourseContent] =
+    useState<BackendCourseContent | null>(null);
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
-  const [completedLessonIds, setCompletedLessonIds] = useState<Set<string>>(new Set());
+  const [completedLessonIds, setCompletedLessonIds] = useState<Set<string>>(
+    new Set(),
+  );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isCompleting, setIsCompleting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +37,9 @@ export function useCoursePlayer(courseId: string) {
       setCourseContent(content);
 
       // 2. Fetch student's progress to see completed lessons count / list
-      const progressList = await enrollmentsService.getMyProgress().catch(() => []);
+      const progressList = await enrollmentsService
+        .getMyProgress()
+        .catch(() => []);
       const courseProgress = progressList.find((p) => p.courseId === courseId);
 
       // Flatten lessons to find the first lesson
@@ -43,7 +49,12 @@ export function useCoursePlayer(courseId: string) {
         setActiveLessonId((prev) => prev || allLessons[0].id);
       }
     } catch (err: unknown) {
-      if (err && typeof err === "object" && "status" in err && (err as { status: number }).status === 404) {
+      if (
+        err &&
+        typeof err === "object" &&
+        "status" in err &&
+        (err as { status: number }).status === 404
+      ) {
         // Either course not found or enrollment not found
         setIsForbidden(true);
         setError("You are not enrolled in this course or it does not exist.");
@@ -79,6 +90,7 @@ export function useCoursePlayer(courseId: string) {
             sectionTitle: sec.title,
             sectionPosition: sec.position,
             isCompleted: completedLessonIds.has(lesson.id),
+            videoUrl: lesson.videoUrl,
           })),
       );
   }, [courseContent, completedLessonIds]);
@@ -97,7 +109,8 @@ export function useCoursePlayer(courseId: string) {
   }, [flatLessons, currentLessonIndex]);
 
   const nextLesson = useMemo(() => {
-    return currentLessonIndex >= 0 && currentLessonIndex < flatLessons.length - 1
+    return currentLessonIndex >= 0 &&
+      currentLessonIndex < flatLessons.length - 1
       ? flatLessons[currentLessonIndex + 1]
       : null;
   }, [flatLessons, currentLessonIndex]);
