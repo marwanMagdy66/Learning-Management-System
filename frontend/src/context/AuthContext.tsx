@@ -25,15 +25,13 @@ export interface AuthUser {
 
 export interface AuthContextType {
   user: AuthUser | null;
-
-  // Kept temporarily for compatibility. HttpOnly cookies are not readable by JS.
   token: string | null;
 
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
 
-  login: (payload: LoginPayload) => Promise<void>;
+  login: (payload: LoginPayload) => Promise<AuthUser>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
 
@@ -52,7 +50,7 @@ export function AuthProvider({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Prevent old requests from overwriting a newer login/logout session.
+  // Prevent stale requests from modifying a newer session.
   const sessionVersion = useRef(0);
 
   const clearError = useCallback(() => {
@@ -65,11 +63,13 @@ export function AuthProvider({
 
       if (sessionVersion.current !== version) return;
 
-      setUser({
+      const authenticatedUser: AuthUser = {
         id: profile.userId,
         email: profile.email,
         role: profile.role,
-      });
+      };
+
+      setUser(authenticatedUser);
     } catch (err) {
       if (sessionVersion.current !== version) return;
 
@@ -82,8 +82,11 @@ export function AuthProvider({
     }
   }, []);
 
-  // Check existing session when the application starts.
+  // Check the existing cookie session when the application starts.
   useEffect(() => {
+    // Remove the old token saved by the previous localStorage auth.
+    localStorage.removeItem("access_token");
+
     const version = ++sessionVersion.current;
 
     void loadProfile(version);
@@ -94,7 +97,7 @@ export function AuthProvider({
   }, [loadProfile]);
 
   const login = useCallback(
-    async (payload: LoginPayload) => {
+    async (payload: LoginPayload): Promise<AuthUser> => {
       const version = ++sessionVersion.current;
 
       setIsLoading(true);
@@ -102,21 +105,29 @@ export function AuthProvider({
       setUser(null);
 
       try {
-        // Backend sets the HttpOnly cookie.
+        // Backend validates credentials and sets the HttpOnly cookie.
         await authService.login(payload);
 
-        // Load the logged-in user's profile using the cookie.
+        // Get the authenticated user's profile using the cookie.
         const profile = await authService.getMe();
 
-        if (sessionVersion.current !== version) return;
+        if (sessionVersion.current !== version) {
+          throw new Error("Login session was interrupted. Please try again.");
+        }
 
-        setUser({
+        const authenticatedUser: AuthUser = {
           id: profile.userId,
           email: profile.email,
           role: profile.role,
-        });
+        };
+
+        setUser(authenticatedUser);
+
+        return authenticatedUser;
       } catch (err: unknown) {
-        if (sessionVersion.current !== version) return;
+        if (sessionVersion.current !== version) {
+          throw err;
+        }
 
         let message = "Invalid credentials. Please try again.";
 
@@ -136,6 +147,7 @@ export function AuthProvider({
 
         setUser(null);
         setError(message);
+
         throw new Error(message);
       } finally {
         if (sessionVersion.current === version) {
@@ -162,6 +174,7 @@ export function AuthProvider({
         if (err instanceof Error) {
           setError(err.message);
         }
+
         throw err;
       } finally {
         setIsLoading(false);
@@ -171,14 +184,16 @@ export function AuthProvider({
   );
 
   const logout = useCallback(async () => {
-    // Invalidate all pending profile requests immediately.
+    // Invalidate pending requests immediately.
     sessionVersion.current++;
 
+    // Clear frontend authentication state immediately.
     setUser(null);
     setError(null);
     setIsLoading(false);
 
     try {
+      // Backend clears the HttpOnly cookie.
       await authService.logout();
     } catch (err) {
       console.error("Logout request failed:", err);
@@ -196,7 +211,7 @@ export function AuthProvider({
   const value: AuthContextType = {
     user,
 
-    // No access token is exposed to frontend JavaScript.
+    // HttpOnly cookies cannot be accessed through JavaScript.
     token: null,
 
     isAuthenticated: Boolean(user),

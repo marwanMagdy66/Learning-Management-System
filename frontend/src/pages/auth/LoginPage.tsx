@@ -1,6 +1,15 @@
+
 import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router";
-import { Eye, EyeOff, Lock, Mail, ArrowRight, AlertCircle, Sparkles } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  ArrowRight,
+  AlertCircle,
+  Sparkles,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Brand } from "@/components/Brand";
 
@@ -14,50 +23,87 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // Return destination
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname;
+  const from = (
+    location.state as { from?: { pathname: string } } | null
+  )?.from?.pathname;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
     setValidationError(null);
 
-    // Frontend validation matching NestJS class-validator requirements
     const trimmedEmail = email.trim();
+
     if (!trimmedEmail) {
       setValidationError("Please enter your email address.");
       return;
     }
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
     if (!emailRegex.test(trimmedEmail)) {
       setValidationError("Please enter a valid email address.");
       return;
     }
+
     if (!password) {
       setValidationError("Please enter your password.");
       return;
     }
+
     if (password.length < 8) {
       setValidationError("Password must be at least 8 characters long.");
       return;
     }
 
     try {
-      await login({ email: trimmedEmail, password });
-      if (from) {
-        navigate(from, { replace: true });
-      } else {
-        // We'll redirect based on role or home
-        navigate("/", { replace: true });
-      }
+      // login returns the authenticated user
+      const authenticatedUser = await login({
+        email: trimmedEmail,
+        password,
+      });
+
+      const role = authenticatedUser.role;
+
+      const defaultDashboard =
+        role === "ADMIN"
+          ? "/admin/dashboard"
+          : role === "INSTRUCTOR"
+            ? "/instructor/dashboard"
+            : "/student/dashboard";
+
+      // Prevent redirecting users to another role's dashboard
+      const isAdminPath = from?.startsWith("/admin");
+      const isInstructorPath = from?.startsWith("/instructor");
+      const isStudentPath = from?.startsWith("/student");
+
+      const canAccessPreviousPath =
+        !!from &&
+        !from.startsWith("/login") &&
+        (
+          (!isAdminPath || role === "ADMIN") &&
+          (!isInstructorPath ||
+            role === "ADMIN" ||
+            role === "INSTRUCTOR") &&
+          (!isStudentPath ||
+            role === "ADMIN" ||
+            role === "STUDENT")
+        );
+
+      navigate(
+        canAccessPreviousPath ? from : defaultDashboard,
+        {
+          replace: true,
+          state: null,
+        }
+      );
     } catch {
-      // Error handled by AuthContext
+      // Error is handled by AuthContext
     }
   };
 
   return (
     <div className="flex min-h-screen flex-col justify-center bg-canvas px-4 py-12 sm:px-6 lg:px-8">
-      {/* Background decorations */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="hero-grid absolute inset-0 opacity-40" />
         <div className="absolute left-1/2 top-10 size-96 -translate-x-1/2 rounded-full bg-violet-400/15 blur-3xl" />
@@ -67,9 +113,11 @@ export function LoginPage() {
         <div className="flex justify-center">
           <Brand />
         </div>
+
         <h2 className="mt-6 text-center text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">
           Welcome back
         </h2>
+
         <p className="mt-2 text-center text-xs font-semibold text-slate-500 sm:text-sm">
           Don't have an account?{" "}
           <Link
@@ -83,13 +131,15 @@ export function LoginPage() {
 
       <div className="relative z-10 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="rounded-3xl border border-line bg-white p-7 shadow-[0_12px_40px_rgba(20,20,54,.06)] sm:p-9">
-          {/* Display validation or API errors */}
           {(validationError || error) && (
             <div
               className="mb-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-xs font-semibold text-rose-700"
               role="alert"
             >
-              <AlertCircle size={18} className="mt-0.5 shrink-0 text-rose-600" />
+              <AlertCircle
+                size={18}
+                className="mt-0.5 shrink-0 text-rose-600"
+              />
               <div className="flex-1">{validationError || error}</div>
             </div>
           )}
@@ -102,10 +152,12 @@ export function LoginPage() {
               >
                 Email address
               </label>
+
               <div className="relative mt-2">
                 <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
                   <Mail size={17} />
                 </span>
+
                 <input
                   id="email"
                   type="email"
@@ -130,6 +182,7 @@ export function LoginPage() {
                 >
                   Password
                 </label>
+
                 <Link
                   to="/forgot-password"
                   className="text-[11px] font-bold text-violet-600 hover:underline"
@@ -137,10 +190,12 @@ export function LoginPage() {
                   Forgot password?
                 </Link>
               </div>
+
               <div className="relative mt-2">
                 <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
                   <Lock size={17} />
                 </span>
+
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
@@ -154,13 +209,18 @@ export function LoginPage() {
                   className="w-full rounded-xl border border-line bg-white py-3 pl-10 pr-11 text-xs font-semibold text-brand-950 outline-none transition placeholder:text-slate-400 focus:border-violet-600 focus:ring-2 focus:ring-violet-600/10 sm:text-sm"
                   required
                 />
+
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 transition hover:text-slate-600"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  {showPassword ? (
+                    <EyeOff size={17} />
+                  ) : (
+                    <Eye size={17} />
+                  )}
                 </button>
               </div>
             </div>
