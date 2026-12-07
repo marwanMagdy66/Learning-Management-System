@@ -71,7 +71,7 @@ export function Hero() {
           <div className="absolute -inset-5 rotate-2 rounded-[2.5rem] bg-gradient-to-br from-violet-300/60 to-blue-200/50" />
           <div className="relative overflow-hidden rounded-[2rem] border-[7px] border-white bg-white shadow-[0_30px_90px_rgba(25,24,74,.2)]">
             <img
-              src="/hero-learning.png"
+              src="https://images.unsplash.com/photo-1758874573423-063d49bf2456?q=80&w=1932&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
               alt="A software professional learning at her desk"
               className="aspect-[4/4.35] w-full object-cover object-center"
             />
