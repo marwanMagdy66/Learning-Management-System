@@ -49,8 +49,22 @@ model User {
   orders         Order[]
   enrollments    Enrollment[]
   lessonProgress LessonProgress[]
+  passwordReset  PasswordReset?
+  tokenVersion   Int              @default(0)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
+}
+
+model PasswordReset {
+  id         String    @id @default(uuid()) @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String    @unique @db.Uuid
+  codeHash   String
+  attempts   Int       @default(0)
+  verifiedAt DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 }
 
 model Course {

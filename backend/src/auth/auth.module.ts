@@ -8,12 +8,14 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { PassportModule } from '@nestjs/passport';
 import { JwtStrategy } from './jwt.strategy.js';
 import { RolesGuard } from './guards/roles.guard.js';
+import { EmailModule } from '../email/email.module.js';
 
 @Module({
   imports: [
     PrismaModule,
     PassportModule,
     UsersModule,
+    EmailModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
