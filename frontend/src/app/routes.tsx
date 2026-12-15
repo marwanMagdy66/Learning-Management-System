@@ -1,3 +1,4 @@
+
 import { createBrowserRouter, Navigate } from "react-router";
 import { LandingPage } from "@/pages/LandingPage";
 import { CoursesPage } from "@/pages/CoursesPage";
@@ -5,6 +6,7 @@ import { CourseDetailsPage } from "@/pages/CourseDetailsPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { RegisterPage } from "@/pages/auth/RegisterPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
+import { VerifyResetCodePage } from "@/pages/auth/VerifyResetCodePage"; // NEW
 import { UnauthorizedPage } from "@/pages/auth/UnauthorizedPage";
 import { StudentDashboardOverviewPage } from "@/pages/dashboard/StudentDashboardOverviewPage";
 import { StudentMyCoursesPage } from "@/pages/dashboard/StudentMyCoursesPage";
@@ -20,7 +22,7 @@ import { AdminDashboardOverviewPage } from "@/pages/admin/AdminDashboardOverview
 import { AdminUsersPage } from "@/pages/admin/AdminUsersPage";
 import { AdminCoursesPage } from "@/pages/admin/AdminCoursesPage";
 import { ProtectedRoute, GuestOnlyRoute } from "@/components/auth/ProtectedRoute";
-
+import { ResetPasswordPage } from "@/pages/auth/ResetPasswordPage";
 export const router = createBrowserRouter([
   // Public Routes
   { path: "/", Component: LandingPage },
@@ -50,6 +52,16 @@ export const router = createBrowserRouter([
     Component: ForgotPasswordPage,
   },
 
+  // NEW: Password Reset Routes
+  {
+    path: "/verify-reset-code",
+    Component: VerifyResetCodePage,
+  },
+
+  {
+    path: "/reset-password",
+    Component: ResetPasswordPage,
+  },
   // Role-Protected Student Learning Environment
   {
     path: "/learn/:id",
@@ -135,6 +147,7 @@ export const router = createBrowserRouter([
       </ProtectedRoute>
     ),
   },
+
   // Role-Protected Admin Routes
   {
     path: "/admin/dashboard",
