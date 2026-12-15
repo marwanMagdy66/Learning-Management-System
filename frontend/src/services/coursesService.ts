@@ -99,7 +99,10 @@ export const coursesService = {
    * Update a course (Role: INSTRUCTOR, ADMIN)
    * PATCH /courses/:id
    */
-  async updateCourse(id: string, payload: UpdateCoursePayload): Promise<BackendCourse> {
+  async updateCourse(
+    id: string,
+    payload: UpdateCoursePayload,
+  ): Promise<BackendCourse> {
     return apiClient.patch<BackendCourse>(`/courses/${id}`, payload);
   },
 
@@ -135,8 +138,14 @@ export const coursesService = {
    * Create a section in a course (Role: INSTRUCTOR, ADMIN)
    * POST /courses/:courseId/sections
    */
-  async createSection(courseId: string, payload: CreateSectionPayload): Promise<BackendSection> {
-    return apiClient.post<BackendSection>(`/courses/${courseId}/sections`, payload);
+  async createSection(
+    courseId: string,
+    payload: CreateSectionPayload,
+  ): Promise<BackendSection> {
+    return apiClient.post<BackendSection>(
+      `/courses/${courseId}/sections`,
+      payload,
+    );
   },
 
   /**
@@ -148,15 +157,23 @@ export const coursesService = {
     sectionId: string,
     payload: UpdateSectionPayload,
   ): Promise<BackendSection> {
-    return apiClient.patch<BackendSection>(`/courses/${courseId}/sections/${sectionId}`, payload);
+    return apiClient.patch<BackendSection>(
+      `/courses/${courseId}/sections/${sectionId}`,
+      payload,
+    );
   },
 
   /**
    * Delete a section (Role: INSTRUCTOR, ADMIN)
    * DELETE /courses/:courseId/sections/:sectionId
    */
-  async deleteSection(courseId: string, sectionId: string): Promise<BackendSection> {
-    return apiClient.delete<BackendSection>(`/courses/${courseId}/sections/${sectionId}`);
+  async deleteSection(
+    courseId: string,
+    sectionId: string,
+  ): Promise<BackendSection> {
+    return apiClient.delete<BackendSection>(
+      `/courses/${courseId}/sections/${sectionId}`,
+    );
   },
 
   // ---------------------------------------------------------------------------
@@ -167,8 +184,13 @@ export const coursesService = {
    * Get all lessons in a section
    * GET /courses/:courseId/sections/:sectionId/lessons
    */
-  async getLessonsBySection(courseId: string, sectionId: string): Promise<BackendLesson[]> {
-    return apiClient.get<BackendLesson[]>(`/courses/${courseId}/sections/${sectionId}/lessons`);
+  async getLessonsBySection(
+    courseId: string,
+    sectionId: string,
+  ): Promise<BackendLesson[]> {
+    return apiClient.get<BackendLesson[]>(
+      `/courses/${courseId}/sections/${sectionId}/lessons`,
+    );
   },
 
   /**
@@ -176,6 +198,7 @@ export const coursesService = {
    * POST /courses/:courseId/sections/:sectionId/lessons
    * Requires JWT and Multipart File (field 'video')
    */
+
   async createLessonWithVideo(
     courseId: string,
     sectionId: string,
@@ -183,18 +206,24 @@ export const coursesService = {
     videoFile: File,
     onProgress?: (pct: number) => void,
   ): Promise<BackendLesson> {
-    const token = localStorage.getItem("access_token");
     const formData = new FormData();
     formData.append("title", payload.title);
     formData.append("position", payload.position.toString());
     formData.append("video", videoFile);
 
-    const API_BASE_URL = (import.meta.env.VITE_API_URL as string) || "http://localhost:4000";
+    const API_BASE_URL =
+      (import.meta.env.VITE_API_URL as string) || "http://localhost:4000";
 
     return new Promise<BackendLesson>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", `${API_BASE_URL}/courses/${courseId}/sections/${sectionId}/lessons`);
-      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+      xhr.open(
+        "POST",
+        `${API_BASE_URL}/courses/${courseId}/sections/${sectionId}/lessons`,
+      );
+
+      // Send the HttpOnly authentication cookie with the request.
+      xhr.withCredentials = true;
 
       if (onProgress) {
         xhr.upload.addEventListener("progress", (e) => {
@@ -213,21 +242,31 @@ export const coursesService = {
           }
         } else {
           let message = "Failed to upload video lesson";
+
           try {
-            const data = JSON.parse(xhr.responseText) as { message?: string | string[] };
+            const data = JSON.parse(xhr.responseText) as {
+              message?: string | string[];
+            };
+
             if (Array.isArray(data.message) && data.message.length > 0) {
               message = data.message.join(", ");
-            } else if (typeof data.message === "string" && data.message.trim()) {
+            } else if (
+              typeof data.message === "string" &&
+              data.message.trim()
+            ) {
               message = data.message;
             }
           } catch {
-            /* keep fallback */
+            // Keep fallback message.
           }
+
           reject(new Error(message));
         }
       };
 
-      xhr.onerror = () => reject(new Error("Network error during video upload"));
+      xhr.onerror = () =>
+        reject(new Error("Network error during video upload"));
+
       xhr.send(formData);
     });
   },

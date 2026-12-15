@@ -102,6 +102,7 @@ export function toCoursePayload(
     title: values.title.trim(),
     description: values.description.trim(),
     price: Number(values.price.trim()),
+    
   };
 
   if (
