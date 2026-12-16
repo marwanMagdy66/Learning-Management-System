@@ -16,17 +16,13 @@ import { EnrollmentsModule } from './enrollments/enrollments.module.js';
 import { ProgressModule } from './progress/progress.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { EmailModule } from './email/email.module.js';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { RateLimitService } from './rate-limit/rate-limit.service.js';
+import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 // export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 10,
-      },
-    ]),
+    
     OrdersModule,
     UsersModule,
     PrismaModule,
@@ -43,8 +39,9 @@ import { ThrottlerModule } from '@nestjs/throttler';
     ProgressModule,
     StorageModule,
     EmailModule,
+    RateLimitModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, RateLimitService],
 })
 export class AppModule {}
