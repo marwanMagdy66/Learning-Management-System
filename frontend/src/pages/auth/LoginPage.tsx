@@ -12,12 +12,17 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Brand } from "@/components/Brand";
-
+import { ApiError } from "@/services/apiClient";
+import { useRateLimitCountdown } from "@/hooks/useRateLimitCountdown";
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, isLoading, error, clearError } = useAuth();
-
+  const {
+    isRateLimited,
+    startCountdown,
+    formattedTime,
+  } = useRateLimitCountdown("rate-limit:login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -97,9 +102,16 @@ export function LoginPage() {
           state: null,
         }
       );
-    } catch {
-      // Error is handled by AuthContext
-    }
+    } catch(err) {
+// Error message is already handled by AuthContext.
+  // We only handle the countdown here.
+  if (
+    err instanceof ApiError &&
+    err.isRateLimited &&
+    err.retryAfter !== null
+  ) {
+    startCountdown(err.retryAfter);
+  }    }
   };
 
   return (
@@ -227,20 +239,22 @@ export function LoginPage() {
 
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || isRateLimited}
               className="btn-primary mt-3 flex w-full items-center justify-center gap-2 py-3.5 text-sm font-bold shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isLoading ? (
-                <>
-                  <div className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  <span>Signing in...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign in</span>
-                  <ArrowRight size={16} />
-                </>
-              )}
+            {isLoading ? (
+  <>
+    <div className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+    <span>Signing in...</span>
+  </>
+) : isRateLimited ? (
+  <span>Try again in {formattedTime}</span>
+) : (
+  <>
+    <span>Sign in</span>
+    <ArrowRight size={16} />
+  </>
+)}
             </button>
           </form>
 

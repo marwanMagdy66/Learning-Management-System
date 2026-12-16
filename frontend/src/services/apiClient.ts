@@ -1,4 +1,3 @@
-
 /**
  * Base API Client configuration for the LMS NestJS REST API.
  */
@@ -14,6 +13,22 @@ export class ApiError extends Error {
   ) {
     super(`API Error: ${status} ${statusText}`);
     this.name = "ApiError";
+  }
+
+  get isRateLimited(): boolean {
+    return this.status === 429;
+  }
+
+  get retryAfter(): number | null {
+    if (!this.data || typeof this.data !== "object") {
+      return null;
+    }
+
+    const value = (this.data as { retryAfter?: unknown }).retryAfter;
+
+    return typeof value === "number" && Number.isFinite(value) && value > 0
+      ? value
+      : null;
   }
 }
 
@@ -78,11 +93,7 @@ async function request<T>(
       errorData = await response.text();
     }
 
-    throw new ApiError(
-      response.status,
-      response.statusText,
-      errorData,
-    );
+    throw new ApiError(response.status, response.statusText, errorData);
   }
 
   if (response.status === 204) {

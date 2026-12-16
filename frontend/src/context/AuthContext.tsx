@@ -148,7 +148,7 @@ export function AuthProvider({
         setUser(null);
         setError(message);
 
-        throw new Error(message);
+        throw err;
       } finally {
         if (sessionVersion.current === version) {
           setIsLoading(false);

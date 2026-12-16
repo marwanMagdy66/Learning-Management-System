@@ -4,10 +4,20 @@ import { Link, useNavigate } from "react-router";
 import { ArrowLeft, Mail, AlertCircle } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import { authService } from "@/services/authService";
-import { getErrorMessage } from "@/services/apiClient";
+import {
+  ApiError,
+  getErrorMessage,
+} from "@/services/apiClient";
+import { useRateLimitCountdown } from "@/hooks/useRateLimitCountdown";
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
+
+  const {
+    isRateLimited,
+    startCountdown,
+    formattedTime,
+  } = useRateLimitCountdown("rate-limit:forgot-password");
 
   const [email, setEmail] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -36,6 +46,14 @@ export function ForgotPasswordPage() {
         state: { email: trimmed },
       });
     } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.isRateLimited &&
+        error.retryAfter !== null
+      ) {
+        startCountdown(error.retryAfter);
+      }
+
       setServerError(
         getErrorMessage(error, "Something went wrong. Please try again."),
       );
@@ -121,10 +139,14 @@ export function ForgotPasswordPage() {
 
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || isRateLimited}
               className="btn-primary mt-2 flex w-full items-center justify-center gap-2 py-3.5 text-sm font-bold shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isLoading ? "Sending..." : "Send Verification Code"}
+              {isLoading
+                ? "Sending..."
+                : isRateLimited
+                  ? `Try again in ${formattedTime}`
+                  : "Send Verification Code"}
             </button>
 
             <Link

@@ -13,14 +13,23 @@ import {
 
 import { Brand } from "@/components/Brand";
 import { authService } from "@/services/authService";
-import { getErrorMessage } from "@/services/apiClient";
+import {
+  ApiError,
+  getErrorMessage,
+} from "@/services/apiClient";
+import { useRateLimitCountdown } from "@/hooks/useRateLimitCountdown";
 
 export function ResetPasswordPage() {
   const location = useLocation();
 
-  // NEW: Receive resetToken from VerifyResetCodePage
   const resetToken =
     (location.state as { resetToken?: string } | null)?.resetToken ?? "";
+
+  const {
+    isRateLimited,
+    startCountdown,
+    formattedTime,
+  } = useRateLimitCountdown("rate-limit:reset-password");
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -32,25 +41,21 @@ export function ResetPasswordPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  // NEW: Validate and submit the new password
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     setError(null);
 
-    // Check whether the reset token exists
     if (!resetToken) {
       setError("Reset session is missing. Please verify your email again.");
       return;
     }
 
-    // Match backend minimum password length
     if (newPassword.length < 8) {
       setError("Password must be at least 8 characters long.");
       return;
     }
 
-    // Check password confirmation
     if (newPassword !== confirmPassword) {
       setError("Passwords do not match.");
       return;
@@ -59,15 +64,21 @@ export function ResetPasswordPage() {
     setIsLoading(true);
 
     try {
-      // NEW: Call POST /auth/reset-password
       await authService.resetPassword({
         resetToken,
         newPassword,
       });
 
-      // NEW: Show success state after the backend confirms the reset
       setIsSuccess(true);
     } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.isRateLimited &&
+        err.retryAfter !== null
+      ) {
+        startCountdown(err.retryAfter);
+      }
+
       setError(
         getErrorMessage(err, "Unable to reset your password. Please try again."),
       );
@@ -78,7 +89,6 @@ export function ResetPasswordPage() {
 
   return (
     <div className="flex min-h-screen flex-col justify-center bg-canvas px-4 py-12 sm:px-6 lg:px-8">
-      {/* Background decorations */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="hero-grid absolute inset-0 opacity-40" />
         <div className="absolute left-1/2 top-10 size-96 -translate-x-1/2 rounded-full bg-violet-400/15 blur-3xl" />
@@ -101,7 +111,6 @@ export function ResetPasswordPage() {
       <div className="relative z-10 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="rounded-3xl border border-line bg-white p-7 shadow-[0_12px_40px_rgba(20,20,54,.06)] sm:p-9">
 
-          {/* NEW: Success state */}
           {isSuccess ? (
             <div className="space-y-5 text-center">
               <div className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-100 text-emerald-600">
@@ -126,8 +135,6 @@ export function ResetPasswordPage() {
               </Link>
             </div>
           ) : !resetToken ? (
-
-            // NEW: Handle missing reset token
             <div className="space-y-5 text-center">
               <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-left text-xs font-semibold text-rose-700">
                 <AlertCircle size={17} className="shrink-0" />
@@ -160,7 +167,6 @@ export function ResetPasswordPage() {
                 </p>
               </div>
 
-              {/* NEW: New password input */}
               <div>
                 <label
                   htmlFor="newPassword"
@@ -186,7 +192,7 @@ export function ResetPasswordPage() {
                     placeholder="Enter new password"
                     minLength={8}
                     required
-                    disabled={isLoading}
+                    disabled={isLoading || isRateLimited}
                     className="w-full rounded-xl border border-line bg-white py-3 pl-10 pr-11 text-xs font-semibold text-brand-950 outline-none transition placeholder:text-slate-400 focus:border-violet-600 focus:ring-2 focus:ring-violet-600/10 sm:text-sm"
                   />
 
@@ -201,7 +207,6 @@ export function ResetPasswordPage() {
                 </div>
               </div>
 
-              {/* NEW: Confirm password input */}
               <div>
                 <label
                   htmlFor="confirmPassword"
@@ -226,7 +231,7 @@ export function ResetPasswordPage() {
                     }}
                     placeholder="Confirm new password"
                     required
-                    disabled={isLoading}
+                    disabled={isLoading || isRateLimited}
                     className="w-full rounded-xl border border-line bg-white py-3 pl-10 pr-11 text-xs font-semibold text-brand-950 outline-none transition placeholder:text-slate-400 focus:border-violet-600 focus:ring-2 focus:ring-violet-600/10 sm:text-sm"
                   />
 
@@ -249,7 +254,6 @@ export function ResetPasswordPage() {
                 </div>
               </div>
 
-              {/* NEW: Display validation and backend errors */}
               {error && (
                 <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
                   <AlertCircle size={16} />
@@ -257,10 +261,9 @@ export function ResetPasswordPage() {
                 </div>
               )}
 
-              {/* NEW: Submit reset password request */}
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled={isLoading || isRateLimited}
                 className="btn-primary flex w-full items-center justify-center gap-2 py-3.5 text-sm font-bold shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isLoading ? (
@@ -268,6 +271,8 @@ export function ResetPasswordPage() {
                     <Loader2 size={17} className="animate-spin" />
                     Updating Password...
                   </>
+                ) : isRateLimited ? (
+                  `Try again in ${formattedTime}`
                 ) : (
                   "Reset Password"
                 )}

@@ -11,17 +11,25 @@ import {
 
 import { Brand } from "@/components/Brand";
 import { authService } from "@/services/authService";
-import { getErrorMessage } from "@/services/apiClient";
+import {
+  ApiError,
+  getErrorMessage,
+} from "@/services/apiClient";
+import { useRateLimitCountdown } from "@/hooks/useRateLimitCountdown";
 
 export function VerifyResetCodePage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // NEW: Receive the email passed from ForgotPasswordPage
   const email =
     (location.state as { email?: string } | null)?.email ?? "";
 
-  // NEW: Store the OTP as six separate digits
+  const {
+    isRateLimited,
+    startCountdown,
+    formattedTime,
+  } = useRateLimitCountdown("rate-limit:verify-reset-code");
+
   const [code, setCode] = useState<string[]>([
     "",
     "",
@@ -34,12 +42,9 @@ export function VerifyResetCodePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // NEW: Keep references to the six input elements for automatic focus
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  // NEW: Handle typing in an OTP input
   const handleChange = (value: string, index: number) => {
-    // Accept numbers only
     const digits = value.replace(/\D/g, "");
 
     if (!digits) {
@@ -49,7 +54,6 @@ export function VerifyResetCodePage() {
       return;
     }
 
-    // Support entering multiple digits in one input
     const updatedCode = [...code];
 
     digits
@@ -62,12 +66,10 @@ export function VerifyResetCodePage() {
     setCode(updatedCode);
     setError(null);
 
-    // Move focus to the next empty input
     const nextIndex = Math.min(index + digits.length, 5);
     inputRefs.current[nextIndex]?.focus();
   };
 
-  // NEW: Support pasting the complete OTP
   const handlePaste = (
     e: React.ClipboardEvent<HTMLInputElement>,
     index: number,
@@ -94,7 +96,6 @@ export function VerifyResetCodePage() {
     inputRefs.current[nextIndex]?.focus();
   };
 
-  // NEW: Handle keyboard navigation between inputs
   const handleKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
     index: number,
@@ -112,7 +113,6 @@ export function VerifyResetCodePage() {
     }
   };
 
-  // NEW: Verify the OTP through the backend
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -132,19 +132,25 @@ export function VerifyResetCodePage() {
     setError(null);
 
     try {
-      // POST /auth/verify-reset-code
       const response = await authService.verifyResetCode({
         email,
         code: enteredCode,
       });
 
-      // NEW: Pass the reset token securely through router state
       navigate("/reset-password", {
         state: {
           resetToken: response.resetToken,
         },
       });
     } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.isRateLimited &&
+        err.retryAfter !== null
+      ) {
+        startCountdown(err.retryAfter);
+      }
+
       setError(
         getErrorMessage(err, "Invalid or expired verification code."),
       );
@@ -155,7 +161,6 @@ export function VerifyResetCodePage() {
 
   return (
     <div className="flex min-h-screen flex-col justify-center bg-canvas px-4 py-12 sm:px-6 lg:px-8">
-      {/* Background decorations - consistent with other auth pages */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="hero-grid absolute inset-0 opacity-40" />
         <div className="absolute left-1/2 top-10 size-96 -translate-x-1/2 rounded-full bg-violet-400/15 blur-3xl" />
@@ -177,14 +182,14 @@ export function VerifyResetCodePage() {
 
       <div className="relative z-10 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="rounded-3xl border border-line bg-white p-7 shadow-[0_12px_40px_rgba(20,20,54,.06)] sm:p-9">
-          {/* NEW: Display the email receiving the OTP */}
           <div className="mb-7 flex items-center justify-center gap-2 text-sm text-slate-600">
             <Mail size={17} className="text-violet-600" />
-            <span className="font-semibold">{email || "Email not provided"}</span>
+            <span className="font-semibold">
+              {email || "Email not provided"}
+            </span>
           </div>
 
           {!email ? (
-            // NEW: Handle cases where the user opens this page directly
             <div className="space-y-4 text-center">
               <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
                 <AlertCircle size={16} />
@@ -216,7 +221,6 @@ export function VerifyResetCodePage() {
                 </p>
               </div>
 
-              {/* NEW: Six separate OTP input fields */}
               <div className="flex justify-center gap-2 sm:gap-3" dir="ltr">
                 {code.map((digit, index) => (
                   <input
@@ -235,12 +239,11 @@ export function VerifyResetCodePage() {
                     onKeyDown={(e) => handleKeyDown(e, index)}
                     className="h-12 w-10 rounded-xl border border-line bg-slate-50 text-center text-lg font-extrabold text-brand-950 outline-none transition focus:border-violet-600 focus:bg-white focus:ring-2 focus:ring-violet-600/10 sm:h-14 sm:w-12 sm:text-xl"
                     aria-label={`Verification digit ${index + 1}`}
-                    disabled={isLoading}
+                    disabled={isLoading || isRateLimited}
                   />
                 ))}
               </div>
 
-              {/* NEW: Display verification errors */}
               {error && (
                 <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
                   <AlertCircle size={16} />
@@ -248,10 +251,13 @@ export function VerifyResetCodePage() {
                 </div>
               )}
 
-              {/* NEW: Submit verification request */}
               <button
                 type="submit"
-                disabled={isLoading || code.join("").length !== 6}
+                disabled={
+                  isLoading ||
+                  isRateLimited ||
+                  code.join("").length !== 6
+                }
                 className="btn-primary flex w-full items-center justify-center gap-2 py-3.5 text-sm font-bold shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isLoading ? (
@@ -259,6 +265,8 @@ export function VerifyResetCodePage() {
                     <Loader2 size={17} className="animate-spin" />
                     Verifying...
                   </>
+                ) : isRateLimited ? (
+                  `Try again in ${formattedTime}`
                 ) : (
                   "Verify Code"
                 )}
