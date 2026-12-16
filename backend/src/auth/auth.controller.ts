@@ -7,7 +7,7 @@ import {
   Request,
   Res,
 } from '@nestjs/common';
-// import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
+import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 
 import { AuthService } from './auth.service.js';
@@ -33,22 +33,22 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('forgot-password')
-  // @UseGuards(ThrottlerGuard)
-  // @Throttle({ default: { limit: 3, ttl: 15 * 60 * 1000 } })
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 3, ttl: 15 * 60 * 1000 } })
   forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
     return this.authService.forgotPassword(forgotPasswordDto);
   }
 
   @Post('verify-reset-code')
-  // @UseGuards(ThrottlerGuard)
-  // @Throttle({ default: { limit: 5, ttl: 60 * 1000 } })
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60 * 1000 } })
   verifyResetCode(@Body() verifyResetCodeDto: VerifyResetCodeDto) {
     return this.authService.verifyResetCode(verifyResetCodeDto);
   }
 
   @Post('reset-password')
-  // @UseGuards(ThrottlerGuard)
-  // @Throttle({ default: { limit: 5, ttl: 60 * 1000 } })
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60 * 1000 } })
   resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
     return this.authService.resetPassword(resetPasswordDto);
   }
