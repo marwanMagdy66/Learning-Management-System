@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import type { Request as ExpressRequest } from 'express';
-
+import { GoogleLoginDto } from './DTO/google-login.dto.js';
 import { AuthService } from './auth.service.js';
 import { RegisterDto } from './DTO/register.dto.js';
 import { LoginDto } from './DTO/login.dto.js';
@@ -238,4 +238,47 @@ export class AuthController {
   ) {
     return req.user;
   }
+
+  @Post('google')
+  async googleLogin(
+    @Body() googleLoginDto: GoogleLoginDto,
+    @Req() req: ExpressRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const ip = req.ip;
+  
+    if (!ip) {
+      throw new HttpException('Unable to identify client IP', 503);
+    }
+  
+    const ipLimit =
+      await this.rateLimitService.checkGoogleLoginByIp(ip);
+  
+    if (!ipLimit.success) {
+      const retryAfter = Math.max(
+        1,
+        Math.ceil((ipLimit.reset - Date.now()) / 1000),
+      );
+  
+      response.setHeader('Retry-After', retryAfter);
+  
+      throw new HttpException(
+        {
+          statusCode: 429,
+          message: 'Too many Google login attempts. Please try again later.',
+          retryAfter,
+        },
+        429,
+      );
+    }
+  
+    const { accessToken } = await this.authService.googleLogin(
+      googleLoginDto.credential,
+    );
+  
+    response.cookie(COOKIE_NAME, accessToken, COOKIE_OPTIONS);
+  
+    return { message: 'Google login successful' };
+  }
+  
 }

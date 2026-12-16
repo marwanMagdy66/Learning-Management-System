@@ -16,7 +16,7 @@ export class RateLimitService {
   private readonly verifyIpLimiter: Ratelimit;
 
   private readonly resetIpLimiter: Ratelimit;
-
+  private readonly googleLoginIpLimiter: Ratelimit;
   constructor() {
     const url = process.env.UPSTASH_REDIS_REST_URL;
     const token = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -35,6 +35,12 @@ export class RateLimitService {
     this.verifyIpLimiter = this.createLimiter(5, '1 m', 'verify-ip');
 
     this.resetIpLimiter = this.createLimiter(5, '15 m', 'reset-ip');
+
+    this.googleLoginIpLimiter = this.createLimiter(
+      10,
+      '15 m',
+      'google-login-ip',
+    );
   }
 
   private createLimiter(requests: number, duration: string, prefix: string) {
@@ -76,5 +82,9 @@ export class RateLimitService {
 
   checkResetPasswordByIp(ip: string) {
     return this.resetIpLimiter.limit(ip);
+  }
+
+  checkGoogleLoginByIp(ip: string) {
+    return this.googleLoginIpLimiter.limit(ip);
   }
 }

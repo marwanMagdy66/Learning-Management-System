@@ -15,8 +15,12 @@ import { randomInt } from 'crypto';
 import { VerifyResetCodeDto } from './DTO/verify-reset-code.dto.js';
 import { ResetPasswordDto } from './DTO/reset-password.dto.js';
 
+import { InternalServerErrorException } from '@nestjs/common';
+import { OAuth2Client } from 'google-auth-library';
+
 @Injectable()
 export class AuthService {
+  private readonly googleClient = new OAuth2Client();
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -359,7 +363,15 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    const isPasswordValid = await argon2.verify(user.passwordHash, password);
+    if (!user.passwordHash) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    
+    const isPasswordValid = await argon2.verify(
+      user.passwordHash,
+      password,
+    );
+    
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -372,5 +384,106 @@ export class AuthService {
     return {
       accessToken,
     };
+  }
+
+  async googleLogin(credential: string) {
+    const clientId = process.env.CLIENT_ID;
+
+    if (!clientId) {
+      throw new InternalServerErrorException('Google OAuth is not configured');
+    }
+
+    let payload;
+
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: credential,
+        audience: clientId,
+      });
+
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Invalid Google credential');
+    }
+
+    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+      throw new UnauthorizedException('Google account email is not verified');
+    }
+
+    const googleId = payload.sub;
+    const email = payload.email.toLowerCase();
+
+    // 1. Check whether this Google account is already linked.
+    let user = await this.prisma.user.findUnique({
+      where: { googleId },
+    });
+
+    // 2. If not linked, check whether the email already exists.
+    if (!user) {
+      user = await this.prisma.user.findUnique({
+        where: { email },
+      });
+
+      if (user) {
+        // Prevent linking an email to a different Google account.
+        if (user.googleId && user.googleId !== googleId) {
+          throw new UnauthorizedException(
+            'This email is linked to another Google account',
+          );
+        }
+
+        // Link the existing account to Google.
+        user = await this.prisma.user.update({
+          where: { id: user.id },
+          data: { googleId },
+        });
+      } else {
+        // 3. Create a new student account.
+        try {
+          user = await this.prisma.user.create({
+            data: {
+              name: payload.name?.trim() || email.split('@')[0],
+              email,
+              googleId,
+              role: 'STUDENT',
+            },
+          });
+        } catch (error) {
+          // Handle concurrent account creation.
+          const existingUser = await this.prisma.user.findFirst({
+            where: {
+              OR: [{ googleId }, { email }],
+            },
+          });
+
+          if (!existingUser) {
+            throw error;
+          }
+
+          if (existingUser.googleId && existingUser.googleId !== googleId) {
+            throw new UnauthorizedException(
+              'This email is linked to another Google account',
+            );
+          }
+
+          user = existingUser.googleId
+            ? existingUser
+            : await this.prisma.user.update({
+                where: { id: existingUser.id },
+                data: { googleId },
+              });
+        }
+      }
+    }
+
+    // 4. Issue the same JWT used by normal login.
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      tokenVersion: user.tokenVersion,
+    });
+
+    return { accessToken };
   }
 }
