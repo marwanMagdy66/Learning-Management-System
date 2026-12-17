@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router";
+import { GoogleLogin } from "@react-oauth/google";
 import {
   Eye,
   EyeOff,
@@ -10,19 +11,30 @@ import {
   AlertCircle,
   Sparkles,
 } from "lucide-react";
+
 import { useAuth } from "@/context/AuthContext";
 import { Brand } from "@/components/Brand";
 import { ApiError } from "@/services/apiClient";
 import { useRateLimitCountdown } from "@/hooks/useRateLimitCountdown";
+
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, isLoading, error, clearError } = useAuth();
+
+  const {
+    login,
+    loginWithGoogle,
+    isLoading,
+    error,
+    clearError,
+  } = useAuth();
+
   const {
     isRateLimited,
     startCountdown,
     formattedTime,
   } = useRateLimitCountdown("rate-limit:login");
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -32,8 +44,44 @@ export function LoginPage() {
     location.state as { from?: { pathname: string } } | null
   )?.from?.pathname;
 
+  const getDashboard = (role: string) => {
+    if (role === "ADMIN") return "/admin/dashboard";
+    if (role === "INSTRUCTOR") return "/instructor/dashboard";
+    return "/student/dashboard";
+  };
+
+  const redirectAfterLogin = (role: string) => {
+    const defaultDashboard = getDashboard(role);
+
+    const isAdminPath = from?.startsWith("/admin");
+    const isInstructorPath = from?.startsWith("/instructor");
+    const isStudentPath = from?.startsWith("/student");
+
+    const canAccessPreviousPath =
+      !!from &&
+      !from.startsWith("/login") &&
+      (
+        (!isAdminPath || role === "ADMIN") &&
+        (!isInstructorPath ||
+          role === "ADMIN" ||
+          role === "INSTRUCTOR") &&
+        (!isStudentPath ||
+          role === "ADMIN" ||
+          role === "STUDENT")
+      );
+
+    navigate(
+      canAccessPreviousPath ? from : defaultDashboard,
+      {
+        replace: true,
+        state: null,
+      }
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
     clearError();
     setValidationError(null);
 
@@ -62,56 +110,41 @@ export function LoginPage() {
     }
 
     try {
-      // login returns the authenticated user
       const authenticatedUser = await login({
         email: trimmedEmail,
         password,
       });
 
-      const role = authenticatedUser.role;
+      redirectAfterLogin(authenticatedUser.role);
+    } catch (err) {
+      // Error message is already handled by AuthContext.
+      // We only handle the countdown here.
+      if (
+        err instanceof ApiError &&
+        err.isRateLimited &&
+        err.retryAfter !== null
+      ) {
+        startCountdown(err.retryAfter);
+      }
+    }
+  };
 
-      const defaultDashboard =
-        role === "ADMIN"
-          ? "/admin/dashboard"
-          : role === "INSTRUCTOR"
-            ? "/instructor/dashboard"
-            : "/student/dashboard";
+  const handleGoogleSuccess = async (credential?: string) => {
+    clearError();
+    setValidationError(null);
 
-      // Prevent redirecting users to another role's dashboard
-      const isAdminPath = from?.startsWith("/admin");
-      const isInstructorPath = from?.startsWith("/instructor");
-      const isStudentPath = from?.startsWith("/student");
+    if (!credential) {
+      setValidationError("Google did not return a valid credential.");
+      return;
+    }
 
-      const canAccessPreviousPath =
-        !!from &&
-        !from.startsWith("/login") &&
-        (
-          (!isAdminPath || role === "ADMIN") &&
-          (!isInstructorPath ||
-            role === "ADMIN" ||
-            role === "INSTRUCTOR") &&
-          (!isStudentPath ||
-            role === "ADMIN" ||
-            role === "STUDENT")
-        );
+    try {
+      const authenticatedUser = await loginWithGoogle(credential);
 
-      navigate(
-        canAccessPreviousPath ? from : defaultDashboard,
-        {
-          replace: true,
-          state: null,
-        }
-      );
-    } catch(err) {
-// Error message is already handled by AuthContext.
-  // We only handle the countdown here.
-  if (
-    err instanceof ApiError &&
-    err.isRateLimited &&
-    err.retryAfter !== null
-  ) {
-    startCountdown(err.retryAfter);
-  }    }
+      redirectAfterLogin(authenticatedUser.role);
+    } catch {
+      // Error message is already handled by AuthContext.
+    }
   };
 
   return (
@@ -152,7 +185,9 @@ export function LoginPage() {
                 size={18}
                 className="mt-0.5 shrink-0 text-rose-600"
               />
-              <div className="flex-1">{validationError || error}</div>
+              <div className="flex-1">
+                {validationError || error}
+              </div>
             </div>
           )}
 
@@ -242,21 +277,54 @@ export function LoginPage() {
               disabled={isLoading || isRateLimited}
               className="btn-primary mt-3 flex w-full items-center justify-center gap-2 py-3.5 text-sm font-bold shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
             >
-            {isLoading ? (
-  <>
-    <div className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-    <span>Signing in...</span>
-  </>
-) : isRateLimited ? (
-  <span>Try again in {formattedTime}</span>
-) : (
-  <>
-    <span>Sign in</span>
-    <ArrowRight size={16} />
-  </>
-)}
+              {isLoading ? (
+                <>
+                  <div className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  <span>Signing in...</span>
+                </>
+              ) : isRateLimited ? (
+                <span>Try again in {formattedTime}</span>
+              ) : (
+                <>
+                  <span>Sign in</span>
+                  <ArrowRight size={16} />
+                </>
+              )}
             </button>
           </form>
+
+          {/* Google Login */}
+          <div className="my-6 flex items-center gap-4">
+            <div className="h-px flex-1 bg-line" />
+            <span className="text-xs font-semibold text-slate-400">
+              OR CONTINUE WITH
+            </span>
+            <div className="h-px flex-1 bg-line" />
+          </div>
+
+          <div className="flex justify-center">
+            {isLoading ? (
+              <div className="text-sm font-semibold text-slate-500">
+                Signing in...
+              </div>
+            ) : (
+              <GoogleLogin
+                onSuccess={(response) =>
+                  handleGoogleSuccess(response.credential)
+                }
+                onError={() =>
+                  setValidationError(
+                    "Google sign-in failed. Please try again."
+                  )
+                }
+                theme="outline"
+                size="large"
+                text="continue_with"
+                shape="rectangular"
+                width="280"
+              />
+            )}
+          </div>
 
           <div className="mt-7 border-t border-line/80 pt-5 text-center">
             <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-400">

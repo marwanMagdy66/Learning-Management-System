@@ -66,6 +66,13 @@ export const authService = {
     return apiClient.post<LoginResponse>("/auth/login", payload);
   },
 
+  async googleLogin(credential: string): Promise<LoginResponse> {
+    return apiClient.post<LoginResponse>("/auth/google", {
+      credential,
+    });
+  },
+
+
   async logout(): Promise<{ message: string }> {
     return apiClient.post<{ message: string }>("/auth/logout");
   },
@@ -104,4 +111,9 @@ export const authService = {
       payload,
     );
   },
+
+
+
+
+
 };

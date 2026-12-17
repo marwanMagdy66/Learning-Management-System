@@ -32,6 +32,7 @@ export interface AuthContextType {
   error: string | null;
 
   login: (payload: LoginPayload) => Promise<AuthUser>;
+  loginWithGoogle: (credential: string) => Promise<AuthUser>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
 
@@ -158,6 +159,69 @@ export function AuthProvider({
     [],
   );
 
+  // Login or register using Google OAuth.
+  const loginWithGoogle = useCallback(
+    async (credential: string): Promise<AuthUser> => {
+      const version = ++sessionVersion.current;
+
+      setIsLoading(true);
+      setError(null);
+      setUser(null);
+
+      try {
+        // Backend verifies the Google ID token and sets the HttpOnly cookie.
+        await authService.googleLogin(credential);
+
+        // Retrieve the authenticated profile using the cookie.
+        const profile = await authService.getMe();
+
+        if (sessionVersion.current !== version) {
+          throw new Error("Login session was interrupted. Please try again.");
+        }
+
+        const authenticatedUser: AuthUser = {
+          id: profile.userId,
+          email: profile.email,
+          role: profile.role,
+        };
+
+        setUser(authenticatedUser);
+
+        return authenticatedUser;
+      } catch (err: unknown) {
+        if (sessionVersion.current !== version) {
+          throw err;
+        }
+
+        let message = "Google sign-in failed. Please try again.";
+
+        if (err && typeof err === "object" && "data" in err) {
+          const apiError = err as {
+            data?: { message?: string | string[] };
+          };
+
+          if (Array.isArray(apiError.data?.message)) {
+            message = apiError.data.message.join(", ");
+          } else if (typeof apiError.data?.message === "string") {
+            message = apiError.data.message;
+          }
+        } else if (err instanceof Error) {
+          message = err.message;
+        }
+
+        setUser(null);
+        setError(message);
+
+        throw err;
+      } finally {
+        if (sessionVersion.current === version) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [],
+  );
+
   const register = useCallback(
     async (payload: RegisterPayload) => {
       setIsLoading(true);
@@ -219,6 +283,7 @@ export function AuthProvider({
     error,
 
     login,
+    loginWithGoogle,
     register,
     logout,
     clearError,
